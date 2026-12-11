@@ -369,7 +369,7 @@ const server = http.createServer((req, res) => {
         } catch (e) {
           console.error('[dev-server POST activity error]:', e);
           res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ success: false, message: e.message || '잘못된 요청 규격입니다.' }));
+          res.end(JSON.stringify({ success: false, message: '잘못된 요청 규격입니다.' }));
         }
       });
       return;
@@ -532,8 +532,9 @@ const server = http.createServer((req, res) => {
             workDate
           }));
         } catch (e) {
+          console.error('[dev-server POST attendance/check-in error]:', e);
           res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ success: false, error: e.message }));
+          res.end(JSON.stringify({ success: false, message: '잘못된 요청입니다.' }));
         }
       });
       return;
@@ -563,8 +564,9 @@ const server = http.createServer((req, res) => {
             workDate
           }));
         } catch (e) {
+          console.error('[dev-server POST attendance/check-out error]:', e);
           res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ success: false, error: e.message }));
+          res.end(JSON.stringify({ success: false, message: '잘못된 요청입니다.' }));
         }
       });
       return;

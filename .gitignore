@@ -1,4 +1,7 @@
 .wrangler/
+.dev.vars
+.env
+.env.*
 scratch/
 *.log
 .DS_Store

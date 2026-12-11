@@ -1,0 +1,26 @@
+# AITIP Cloudflare Pages/Workers Static Asset Exposure Prevention (Phase 1)
+# Backend, server scripts, configs, secrets, internal docs, and local caches
+dev-server.mjs
+worker.js
+src
+functions
+scripts
+schema
+wrangler.json
+wrangler.toml
+.dev.vars
+.env
+.env.*
+.agents
+.wrangler
+.git
+.gitignore
+scratch
+docs
+서식
+*.py
+*.sql
+*.mjs
+*.bat
+*.log
+*.md
