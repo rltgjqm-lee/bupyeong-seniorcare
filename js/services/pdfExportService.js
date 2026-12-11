@@ -8,6 +8,15 @@ import { maskName, maskPhone, maskAddress, maskUid, maskBirth } from '../utils/m
 import { notifier } from '../utils/notifier.js';
 import { getLocalTodayString } from '../utils/date.js';
 
+function generateRandomOwnerPassword() {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 function formatKoreanDate(dateStr) {
   if (!dateStr) {
     const now = new Date();
@@ -146,7 +155,7 @@ export class PdfExportService {
               orientation: 'portrait',
               encryption: {
                 userPassword: '123456',
-                ownerPassword: 'WellRiskKeeper-Enterprise-Master-2026',
+                ownerPassword: generateRandomOwnerPassword(),
                 userPermissions: ['print']
               }
             }
@@ -895,7 +904,7 @@ export class PdfExportService {
               orientation: 'portrait',
               encryption: {
                 userPassword: '123456',
-                ownerPassword: 'WellRiskKeeper-Enterprise-Master-2026',
+                ownerPassword: generateRandomOwnerPassword(),
                 userPermissions: ['print']
               }
             }

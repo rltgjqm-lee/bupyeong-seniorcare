@@ -301,8 +301,8 @@ export class InspectorsPane {
       const nextSeq = this.inspectors.length + 1;
       if (inpLoginId) inpLoginId.value = `user_${String(nextSeq).padStart(3, '0')}`;
       if (inpPassword) {
-        inpPassword.value = '1234';
-        inpPassword.placeholder = '비밀번호 (기본값: 1234)';
+        inpPassword.value = '';
+        inpPassword.placeholder = '초기 비밀번호 입력';
       }
       
       const defaultTeam = `${Math.ceil(nextSeq / 2)}조`;
