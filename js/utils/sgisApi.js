@@ -5,16 +5,6 @@
 
 import { SGIS_CONFIG } from './sgisConfig.js';
 
-let cachedAccessToken = null;
-let tokenIssuedTime = 0;
-
-// 토큰 유효기간: 4시간 (14,400,000ms), 3시간 50분(13,800,000ms) 기준 미리 갱신하여 안전 보장
-const TOKEN_CACHE_DURATION = 13800000;
-
-const PROXY_URL = (typeof window !== 'undefined' && window.location && window.location.origin)
-  ? `${window.location.origin}/proxy?url=`
-  : 'http://localhost:8888/proxy?url=';
-
 /**
  * WGS84 (경도 lng, 위도 lat) -> SGIS UTM-K (x_coor, y_coor) 좌표 정밀 수치 변환
  */
@@ -64,44 +54,11 @@ export function wgs84ToUtmk(lng, lat) {
 }
 
 /**
- * 프록시 경유 SGIS API 원본 데이터 수신 헬퍼
- */
-async function fetchViaProxy(targetUrl) {
-  const proxyUrl = `${PROXY_URL}${encodeURIComponent(targetUrl)}`;
-  const res = await fetch(proxyUrl);
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-  const text = await res.text();
-  if (text.trim().startsWith('<') || text.includes('<html>')) {
-    return { errCd: -4001, errMsg: '토큰 만료 또는 302 리다이렉트 응답' };
-  }
-  return JSON.parse(text);
-}
-
-/**
- * SGIS 보안 토큰(accessToken) 발급 및 스마트 캐싱 (4시간 보존)
+ * SGIS 토큰 발급은 서버 사이드(Worker/Pages Function)에서만 수행한다.
+ * 브라우저에서 consumer_key/consumer_secret 및 오픈 프록시(/proxy?url=) 사용 금지.
  */
 export async function getSgisAccessToken() {
-  const now = Date.now();
-  if (cachedAccessToken && (now - tokenIssuedTime < TOKEN_CACHE_DURATION)) {
-    return cachedAccessToken;
-  }
-
-  try {
-    const authUrl = `${SGIS_CONFIG.AUTH_URL}?consumer_key=${SGIS_CONFIG.CONSUMER_KEY}&consumer_secret=${SGIS_CONFIG.CONSUMER_SECRET}`;
-    const data = await fetchViaProxy(authUrl);
-
-    if (data && data.errCd === 0 && data.result && data.result.accessToken) {
-      cachedAccessToken = data.result.accessToken;
-      tokenIssuedTime = Date.now();
-      return cachedAccessToken;
-    }
-    return null;
-  } catch (error) {
-    console.error('[SGIS] 토큰 발급 오류:', error);
-    return null;
-  }
+  return null;
 }
 
 /**
@@ -173,56 +130,28 @@ export function utmkToWgs84(x, y) {
  * @param {string} defaultSido - 관할 시도 (기본: 인천광역시)
  * @param {string} defaultSgg - 관할 시군구 (기본: 서구)
  */
-export async function getSgisCoordinates(keyword, defaultSido = '인천광역시', defaultSgg = '서구') {
+export async function getSgisCoordinates(keyword, defaultSido = '인천광역시', defaultSgg = '부평구') {
   if (!keyword || !keyword.trim()) return null;
 
   try {
-    let token = await getSgisAccessToken();
-    if (!token) return null;
-
     const cleanKw = keyword.trim();
-    let geocodeUrl = `${SGIS_CONFIG.GEOCODE_URL}?accessToken=${token}&address=${encodeURIComponent(cleanKw)}&pagenum=0&resultcount=5`;
-    let data = await fetchViaProxy(geocodeUrl);
+    const queryAddress = (cleanKw.startsWith(defaultSido) || cleanKw.startsWith(defaultSido.slice(0, 2)))
+      ? cleanKw
+      : `${defaultSido} ${defaultSgg} ${cleanKw}`.trim();
 
-    if (data && (data.errCd === -4001 || data.errCd === -4002)) {
-      cachedAccessToken = null;
-      tokenIssuedTime = 0;
-      token = await getSgisAccessToken();
-      if (token) {
-        geocodeUrl = `${SGIS_CONFIG.GEOCODE_URL}?accessToken=${token}&address=${encodeURIComponent(cleanKw)}&pagenum=0&resultcount=5`;
-        data = await fetchViaProxy(geocodeUrl);
-      }
-    }
+    const res = await fetch(`${SGIS_CONFIG.SERVER_GEOCODE_ENDPOINT}?address=${encodeURIComponent(queryAddress)}`);
+    if (!res.ok) return null;
 
-    if (!data || data.errCd !== 0 || !data.result || !Array.isArray(data.result.resultdata) || data.result.resultdata.length === 0) {
-      const combinedKw = (cleanKw.startsWith(defaultSido) || cleanKw.startsWith(defaultSido.slice(0, 2)))
-        ? cleanKw 
-        : `${defaultSido} ${defaultSgg} ${cleanKw}`.trim();
-      
-      if (combinedKw !== cleanKw) {
-        const fallbackUrl = `${SGIS_CONFIG.GEOCODE_URL}?accessToken=${token}&address=${encodeURIComponent(combinedKw)}&pagenum=0&resultcount=5`;
-        const fallbackData = await fetchViaProxy(fallbackUrl);
-        if (fallbackData && fallbackData.errCd === 0 && fallbackData.result && Array.isArray(fallbackData.result.resultdata) && fallbackData.result.resultdata.length > 0) {
-          data = fallbackData;
-        }
-      }
-    }
-
-    if (data && data.result && Array.isArray(data.result.resultdata) && data.result.resultdata.length > 0) {
-      const first = data.result.resultdata[0];
-      if (first.x && first.y) {
-        const wgs = utmkToWgs84(first.x, first.y);
-        if (wgs.lat && wgs.lng) {
-          return {
-            lat: Number(wgs.lat.toFixed(6)),
-            lng: Number(wgs.lng.toFixed(6))
-          };
-        }
-      }
+    const data = await res.json();
+    if (data && typeof data.lat === 'number' && typeof data.lng === 'number') {
+      return {
+        lat: Number(data.lat.toFixed(6)),
+        lng: Number(data.lng.toFixed(6))
+      };
     }
     return null;
   } catch (e) {
-    console.warn('[SGIS] 좌표 변환 실패:', e);
+    console.warn('[SGIS] 서버 지오코딩 조회 실패:', e);
     return null;
   }
 }

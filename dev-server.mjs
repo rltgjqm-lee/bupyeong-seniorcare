@@ -26,11 +26,21 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf'
 };
 
+const ALLOWED_ORIGINS = new Set([
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`,
+  'https://bupyeong-seniorcare.pages.dev'
+]);
+
 const server = http.createServer((req, res) => {
-  // CORS 헤더
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // CORS 헤더 (화이트리스트 Origin만 허용 — 관리자/쓰기 API 와일드카드 '*' 금지)
+  const reqOrigin = req.headers.origin;
+  if (reqOrigin && ALLOWED_ORIGINS.has(reqOrigin)) {
+    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Client-Platform, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Client-Platform, Authorization, x-admin-bu');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
